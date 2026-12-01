@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Transformer Studio — Block Tracer, Multi-Head Attention &amp; Scaling Lab</title>
+  <meta name="description" content="100% client-side educational studio for Transformer block tracing, multi-head attention heatmaps, BERT/GPT/T5 family comparison, and KV-cache scaling." />
+  <meta name="theme-color" content="#0b0f1a" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar" aria-label="Module navigation">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <i class="fa-solid fa-dna"></i>
+        </div>
+        <div>
+          <h1>Transformer Studio</h1>
+          <span class="tag">Static Architecture Lab</span>
+        </div>
+      </div>
+
+      <nav class="nav" role="tablist">
+        <button class="nav-item active" data-module="tracer" type="button" role="tab" aria-selected="true">
+          <i class="fa-solid fa-diagram-next"></i>
+          <span>Block Data-Flow Tracer</span>
+        </button>
+        <button class="nav-item" data-module="attention" type="button" role="tab" aria-selected="false">
+          <i class="fa-solid fa-table-cells"></i>
+          <span>Multi-Head Attention</span>
+        </button>
+        <button class="nav-item" data-module="families" type="button" role="tab" aria-selected="false">
+          <i class="fa-solid fa-cubes"></i>
+          <span>Model Families Arena</span>
+        </button>
+        <button class="nav-item" data-module="advisor" type="button" role="tab" aria-selected="false">
+          <i class="fa-solid fa-compass-drafting"></i>
+          <span>Task Decision Advisor</span>
+        </button>
+        <button class="nav-item" data-module="scaling" type="button" role="tab" aria-selected="false">
+          <i class="fa-solid fa-microchip"></i>
+          <span>Scaling &amp; KV-Cache</span>
+        </button>
+        <button class="nav-item" data-module="learn" type="button" role="tab" aria-selected="false">
+          <i class="fa-solid fa-graduation-cap"></i>
+          <span>Learning Center</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sim-badge">
+          <i class="fa-solid fa-flask"></i>
+          <span>Simulated Educational Demo</span>
+        </div>
+        <p class="hint">Simulates d_model=64, 4-head tensors &amp; attention in pure JS. No pretrained weights or backend.</p>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="menu-toggle" id="menuToggle" aria-label="Open navigation menu" type="button">
+          <i class="fa-solid fa-bars"></i>
+        </button>
+        <div class="topbar-title">
+          <h2 id="moduleTitle">Interactive Transformer Block Data-Flow Tracer</h2>
+          <p id="moduleSubtitle">Trace token representations, tensor shapes, and residual updates step-by-step</p>
+        </div>
+        <span class="pill"><span class="pulse-dot"></span> 100% Static · Offline Ready</span>
+      </header>
+
+      <div class="content">
+        <div class="edu-banner" role="note">
+          <i class="fa-solid fa-flask"></i>
+          <span><strong>This is a simulated educational demo.</strong> Tensors, sinusoidal encodings, and attention weights are deterministically simulated client-side (d_model=64, 4 heads) for learning Transformer mechanics.</span>
+        </div>
+
+        <!-- ==================== 1. BLOCK DATA-FLOW TRACER ==================== -->
+        <section class="module active" id="module-tracer">
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-terminal"></i> Input Sentence &amp; Trace Controls</h3>
+              <div class="chip-row">
+                <button class="chip" data-trace-sample="The quick fox jumps over the lazy dog" type="button">Classic Sentence</button>
+                <button class="chip" data-trace-sample="Attention is all you need for sequence modeling" type="button">Attention Paper</button>
+                <button class="chip" data-trace-sample="Transformers process tokens in parallel" type="button">Parallelism</button>
+              </div>
+            </div>
+            <div class="controls-bar">
+              <input type="text" id="traceInput" class="text-input" value="Attention is all you need" placeholder="Enter a short sentence (2–10 words)..." />
+              <select id="traceMaskSelect" class="select-compact">
+                <option value="bidirectional">Bidirectional (Encoder / BERT)</option>
+                <option value="causal">Causal Masked (Decoder / GPT)</option>
+              </select>
+              <button class="btn primary" id="btnRunTrace" type="button"><i class="fa-solid fa-play"></i> Trace Forward Pass</button>
+              <button class="btn secondary" id="btnAnimateTrace" type="button"><i class="fa-solid fa-forward-step"></i> Step Reveal</button>
+            </div>
+            <div class="token-strip" id="traceTokenStrip"></div>
+          </div>
+
+          <div class="pipeline-nav mt-16" id="pipelineProgress"></div>
+          <div class="trace-steps-grid mt-16" id="traceStepsGrid"></div>
+        </section>
+
+        <!-- ==================== 2. MULTI-HEAD ATTENTION VISUALIZER ==================== -->
+        <section class="module" id="module-attention">
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-sliders"></i> Attention Regime &amp; Inputs <span class="sim-tag">simulated</span></h3>
+              <div class="chip-row" id="attnModeChips">
+                <button class="chip active-chip" data-attn-mode="bidirectional" type="button">Bidirectional (BERT)</button>
+                <button class="chip" data-attn-mode="causal" type="button">Causal (GPT)</button>
+                <button class="chip" data-attn-mode="cross" type="button">Cross-Attention (T5)</button>
+              </div>
+            </div>
+
+            <div class="grid-2 compact-gap">
+              <div>
+                <label class="field-label" id="attnQueryLabel">Sequence / Decoder Query Tokens</label>
+                <input type="text" id="attnQueryText" class="text-input" value="The cat sat on the mat" />
+              </div>
+              <div id="attnKeyBox" class="hidden-box">
+                <label class="field-label">Encoder Source Key/Value Tokens (Cross-Attention)</label>
+                <input type="text" id="attnKeyText" class="text-input" value="Le chat est assis sur le tapis" />
+              </div>
+            </div>
+
+            <div class="controls-bar mt-12">
+              <div class="chip-row" id="headSelectorChips">
+                <button class="chip active-chip" data-head="0" type="button">Head 1</button>
+                <button class="chip" data-head="1" type="button">Head 2</button>
+                <button class="chip" data-head="2" type="button">Head 3</button>
+                <button class="chip" data-head="3" type="button">Head 4</button>
+                <button class="chip" data-head="all" type="button">All 4 Heads Grid</button>
+              </div>
+              <button class="btn primary" id="btnUpdateAttn" type="button"><i class="fa-solid fa-rotate"></i> Update Heatmap</button>
+            </div>
+          </div>
+
+          <div class="grid-2 mt-20" id="attnSingleView">
+            <div class="card">
+              <div class="card-header">
+                <h3 id="attnHeatmapTitle"><i class="fa-solid fa-fire"></i> Attention Weight Matrix (Head 1)</h3>
+                <span class="mono-badge" id="attnMaskBadge">Full Matrix</span>
+              </div>
+              <div class="canvas-stage">
+                <canvas id="attnHeatmapCanvas" width="480" height="420"></canvas>
+              </div>
+              <div class="tooltip-bar" id="attnTooltip">Hover over any cell to inspect Query → Key attention probability.</div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3><i class="fa-solid fa-circle-info"></i> Head Interpretation &amp; Row Entropy</h3>
+              </div>
+              <p class="muted" id="attnModeExplanation"></p>
+              <div class="chart-box mt-12">
+                <canvas id="attnRowBarChart" height="220"></canvas>
+              </div>
+              <div class="insight-box mt-16" id="attnInsightBox"></div>
+            </div>
+          </div>
+
+          <div class="card mt-20 hidden-box" id="attnAllHeadsView">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-grip"></i> Multi-Head Parallel Subspaces (Heads 1–4)</h3>
+              <span class="muted-sm">Each head projects Q/K into a distinct d_k=16 subspace</span>
+            </div>
+            <div class="heads-grid" id="allHeadsGrid"></div>
+          </div>
+        </section>
+
+        <!-- ==================== 3. THREE MODEL FAMILIES ARENA ==================== -->
+        <section class="module" id="module-families">
+          <div class="families-grid" id="familiesArenaGrid"></div>
+        </section>
+
+        <!-- ==================== 4. TASK -> ARCHITECTURE ADVISOR ==================== -->
+        <section class="module" id="module-advisor">
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-wand-magic-sparkles"></i> Describe Your NLP / AI Task</h3>
+              <div class="chip-row" id="advisorPresetChips"></div>
+            </div>
+            <div class="controls-bar">
+              <input type="text" id="advisorTaskInput" class="text-input" value="Analyze customer support tickets for sentiment classification and intent tagging" placeholder="Describe what your model needs to do..." />
+              <button class="btn primary" id="btnRunAdvisor" type="button"><i class="fa-solid fa-bolt"></i> Recommend Architecture</button>
+            </div>
+          </div>
+          <div id="advisorResultArea" class="mt-20"></div>
+        </section>
+
+        <!-- ==================== 5. SCALING & KV-CACHE CALCULATOR ==================== -->
+        <section class="module" id="module-scaling">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h3><i class="fa-solid fa-sliders"></i> Architecture Hyperparameters</h3>
+                <div class="chip-row">
+                  <button class="chip" data-scale-preset="bert_base" type="button">BERT-Base</button>
+                  <button class="chip" data-scale-preset="gpt2_small" type="button">GPT-2 Small</button>
+                  <button class="chip" data-scale-preset="t5_base" type="button">T5-Base</button>
+                  <button class="chip" data-scale-preset="llama3_8b" type="button">LLaMA-3 8B</button>
+                </div>
+              </div>
+
+              <div class="slider-grid mt-12">
+                <label>
+                  <span>d_model (Hidden Size): <strong id="scDModelVal">768</strong></span>
+                  <input type="range" id="scDModel" min="128" max="4096" step="128" value="768" />
+                </label>
+                <label>
+                  <span>n_heads (Attention Heads): <strong id="scNHeadsVal">12</strong></span>
+                  <input type="range" id="scNHeads" min="4" max="64" step="4" value="12" />
+                </label>
+                <label>
+                  <span>n_layers (Transformer Blocks): <strong id="scNLayersVal">12</strong></span>
+                  <input type="range" id="scNLayers" min="2" max="64" step="2" value="12" />
+                </label>
+                <label>
+                  <span>d_ff (FFN Inner Dim): <strong id="scDFfVal">3072</strong></span>
+                  <input type="range" id="scDFf" min="512" max="16384" step="256" value="3072" />
+                </label>
+                <label>
+                  <span>vocab_size: <strong id="scVocabVal">50,257</strong></span>
+                  <input type="range" id="scVocab" min="10000" max="130000" step="2000" value="50257" />
+                </label>
+                <label>
+                  <span>context_len (Sequence Tokens): <strong id="scCtxVal">2,048</strong></span>
+                  <input type="range" id="scCtx" min="256" max="32768" step="256" value="2048" />
+                </label>
+                <label class="select-wrap">
+                  <span>Weight &amp; KV-Cache Precision</span>
+                  <select id="scPrecision">
+                    <option value="4">FP32 (4 bytes / param)</option>
+                    <option value="2" selected>FP16 / BF16 (2 bytes / param)</option>
+                    <option value="1">INT8 (1 byte / param)</option>
+                    <option value="0.5">INT4 Quantized (0.5 bytes / param)</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3><i class="fa-solid fa-memory"></i> Parameter &amp; Memory Footprint</h3>
+                <span class="mono-badge" id="scHeadDimBadge">d_k = 64</span>
+              </div>
+              <div class="metrics-4" id="scalingMetricsGrid"></div>
+              <div class="chart-box mt-16">
+                <canvas id="scalingBreakdownChart" height="175"></canvas>
+              </div>
+              <div class="chart-box mt-16">
+                <canvas id="kvCacheGrowthChart" height="165"></canvas>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 6. LEARNING CENTER ==================== -->
+        <section class="module" id="module-learn">
+          <div class="concepts-grid">
+            <article class="card concept-card">
+              <div class="concept-icon"><i class="fa-solid fa-bullseye"></i></div>
+              <h3>Scaled Dot-Product Attention</h3>
+              <p>Queries match against Keys to produce attention weights; dividing by √d_k keeps dot-product variance near 1 so softmax gradients do not saturate.</p>
+              <div class="formula">Attn(Q,K,V) = softmax(QKᵀ / √d_k + M) V</div>
+            </article>
+            <article class="card concept-card">
+              <div class="concept-icon"><i class="fa-solid fa-wave-square"></i></div>
+              <h3>Positional Encoding</h3>
+              <p>Self-attention is permutation-equivariant. Adding sinusoidal (or RoPE) position signals injects token order without recurrence.</p>
+              <div class="formula">PE(pos, 2i) = sin(pos / 10000^(2i/d))</div>
+            </article>
+            <article class="card concept-card">
+              <div class="concept-icon"><i class="fa-solid fa-arrows-split-up-and-left"></i></div>
+              <h3>Residuals &amp; LayerNorm</h3>
+              <p>Skip connections (x + Sublayer(x)) create direct gradient highways across deep stacks, while LayerNorm stabilizes feature scale per token.</p>
+              <div class="formula">h = x + MHA(LN(x)); y = h + FFN(LN(h))</div>
+            </article>
+            <article class="card concept-card">
+              <div class="concept-icon"><i class="fa-solid fa-database"></i></div>
+              <h3>KV-Caching in Decoders</h3>
+              <p>During autoregressive decoding, previously computed Key and Value tensors are cached so each new token only computes 1 query row in O(T) instead of O(T²).</p>
+              <div class="formula">KV Bytes/tok = 2 × L × d_model × bytes</div>
+            </article>
+          </div>
+
+          <div class="card mt-20">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-circle-question"></i> Transformer Mastery Self-Test</h3>
+              <span class="mono-badge" id="quizScoreBadge">Score: 0 / 5</span>
+            </div>
+            <div id="quizContainer" class="quiz-list"></div>
+            <div class="controls-bar mt-16">
+              <button class="btn primary" id="btnCheckQuiz" type="button"><i class="fa-solid fa-check"></i> Check Answers</button>
+              <button class="btn ghost" id="btnResetQuiz" type="button">Reset Quiz</button>
+            </div>
+          </div>
+        </section>
+
+        <footer class="honesty-footer">
+          <strong>Honesty / Educational Note:</strong> Transformer Studio runs 100% in your browser using deterministic JS simulations (d_model=64, 4 heads) and analytical parameter formulas. It does not load neural checkpoint weights or make external LLM API calls.
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script src="main.js"></script>
+</body>
+</html>
